@@ -1,0 +1,152 @@
+DELIMITER $$
+
+CREATE FUNCTION InsertRecommend(
+    p_user INT,        -- 输入参数：用户ID
+    p_type VARCHAR(10) -- 输入参数：类型
+) RETURNS INT
+DETERMINISTIC
+BEGIN
+    -- 已定义的变量
+    DECLARE VIPType INT;
+    DECLARE new_recommend_id INT;
+    DECLARE max_idbyuser INT;
+    DECLARE i INT DEFAULT 0;
+    DECLARE rand_user INT;
+    DECLARE sj_content VARCHAR(50);
+    DECLARE REPEATTIMES INT;
+    DECLARE NUMERTIME INT;
+    DECLARE loop_count INT;
+    DECLARE provinces INT;
+    DECLARE school INT;
+    DECLARE advantagestr TEXT;
+    DECLARE demandstr TEXT;
+
+    -- 新增：临时表记录数及随机序号变量
+    DECLARE filtered_count INT; -- tmp_filtered_users的记录总数
+    DECLARE rand_seq INT;       -- 1到filtered_count之间的随机序号
+
+    -- 6个INT类型变量（SJTIMESVIP1到SJTIMESVIP6）
+    DECLARE SJTIMESVIP1 INT;
+    DECLARE SJTIMESVIP2 INT;
+    DECLARE SJTIMESVIP3 INT;
+    DECLARE SJTIMESVIP4 INT;
+    DECLARE SJTIMESVIP5 INT;
+    DECLARE SJTIMESVIP6 INT;
+
+    -- 1. 获取当前用户的VIPType及属性
+    SELECT VIPType INTO VIPType
+    FROM v_userlist
+    WHERE `user` = p_user;
+
+    SELECT provinces, school, advantagestr, demandstr
+    INTO provinces, school, advantagestr, demandstr
+    FROM wm_user
+    WHERE `user` = p_user;
+
+    -- 2. 从wm_SysRemark截取变量
+    SELECT Content INTO sj_content
+    FROM wm_SysRemark
+    WHERE code = 'SJ';
+
+    SET SJTIMESVIP1 = IFNULL(SUBSTRING(sj_content, 1, 2), 0) + 0;
+    SET SJTIMESVIP2 = IFNULL(SUBSTRING(sj_content, 3, 2), 0) + 0;
+    SET SJTIMESVIP3 = IFNULL(SUBSTRING(sj_content, 5, 2), 0) + 0;
+    SET SJTIMESVIP4 = IFNULL(SUBSTRING(sj_content, 7, 2), 0) + 0;
+    SET SJTIMESVIP5 = IFNULL(SUBSTRING(sj_content, 9, 2), 0) + 0;
+    SET SJTIMESVIP6 = IFNULL(SUBSTRING(sj_content, 11, 2), 0) + 0;
+    SET REPEATTIMES = IFNULL(SUBSTRING(sj_content, 13, 2), 0) + 0;
+    SET NUMERTIME = IFNULL(SUBSTRING(sj_content, 21, 2), 0) + 0;
+    SET NUMERTIME = IF(NUMERTIME <= 0, 8, NUMERTIME);
+
+    -- 计算循环次数（NUMERTIME的25%，最小1）
+    SET loop_count = FLOOR(NUMERTIME * 0.25);
+    SET loop_count = IF(loop_count < 1, 1, loop_count);
+
+    -- 3. 计算新的idbyuser
+    SELECT MAX(idbyuser) INTO max_idbyuser
+    FROM wm_recommend
+    WHERE `user` = p_user AND `Type` = p_type;
+    SET max_idbyuser = IFNULL(max_idbyuser, 0) + 1;
+
+    -- 4. 用临时表存储排除列表
+    DROP TEMPORARY TABLE IF EXISTS tmp_exclude_users;
+    CREATE TEMPORARY TABLE tmp_exclude_users (
+        `user` INT PRIMARY KEY
+    );
+    INSERT INTO tmp_exclude_users (`user`) VALUES (p_user); -- 排除当前用户
+
+    -- 插入最近REPEATTIMES次推荐的用户
+    INSERT INTO tmp_exclude_users (`user`)
+    SELECT DISTINCT wri.`user`
+    FROM wm_recommend wr
+    JOIN wm_recommenditem wri ON wr.recommend = wri.recommend
+    WHERE wr.`user` = p_user 
+      AND wr.`Type` = p_type
+      AND max_idbyuser - wr.idbyuser <= REPEATTIMES;
+
+    -- 5. 插入wm_recommend并获取主键
+    INSERT INTO wm_recommend (`user`, `Type`, idbyuser, redate)
+    VALUES (p_user, p_type, max_idbyuser, NOW());
+    SET new_recommend_id = LAST_INSERT_ID();
+
+    -- 6. 创建筛选用户临时表（含自增序号，用于随机抽样）
+    DROP TEMPORARY TABLE IF EXISTS tmp_filtered_users;
+    CREATE TEMPORARY TABLE tmp_filtered_users (
+        seq INT AUTO_INCREMENT PRIMARY KEY, -- 自增序号（1,2,3...）
+        `user` INT NOT NULL UNIQUE         -- 保证用户唯一
+    );
+
+    -- 插入VIPType <=3的用户，并自动生成序号
+    INSERT INTO tmp_filtered_users (`user`)
+    SELECT DISTINCT `user`
+    FROM v_userlist
+    WHERE VIPType <= 3;
+
+    -- 新增：获取筛选表的记录总数
+    SELECT COUNT(*) INTO filtered_count FROM tmp_filtered_users;
+
+    -- 容错：若筛选表记录数不足，直接报错（避免死循环）
+    IF filtered_count < loop_count THEN
+        SIGNAL SQLSTATE '45000' 
+        SET MESSAGE_TEXT = '符合条件的用户数量不足，无法完成推荐';
+    END IF;
+
+    -- 7. 基于序号随机抽样loop_count个用户
+    DROP TEMPORARY TABLE IF EXISTS tmp_rand_users;
+    CREATE TEMPORARY TABLE tmp_rand_users (
+        `user` INT PRIMARY KEY
+    );
+
+    WHILE (SELECT COUNT(*) FROM tmp_rand_users) < loop_count DO
+        -- 生成1到filtered_count之间的随机序号
+        SET rand_seq = FLOOR(1 + RAND() * filtered_count);
+
+        -- 根据随机序号获取用户，并校验是否符合条件
+        SELECT `user` INTO rand_user
+        FROM tmp_filtered_users
+        WHERE seq = rand_seq; -- 利用seq主键索引，快速定位
+
+        -- 校验：不在排除列表且未被选中过
+        IF rand_user IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM tmp_exclude_users WHERE `user` = rand_user)
+           AND NOT EXISTS (SELECT 1 FROM tmp_rand_users WHERE `user` = rand_user) THEN
+            
+            INSERT INTO tmp_rand_users (`user`) VALUES (rand_user);
+            INSERT IGNORE INTO tmp_exclude_users (`user`) VALUES (rand_user); -- 避免重复
+        END IF;
+    END WHILE;
+
+    -- 批量插入推荐项
+    INSERT INTO wm_recommenditem (recommend, `user`)
+    SELECT new_recommend_id, `user` FROM tmp_rand_users;
+
+    -- 清理临时表
+    DROP TEMPORARY TABLE IF EXISTS tmp_exclude_users;
+    DROP TEMPORARY TABLE IF EXISTS tmp_filtered_users;
+    DROP TEMPORARY TABLE IF EXISTS tmp_rand_users;
+
+    SET @tmp_exclude = NULL;
+    RETURN new_recommend_id;
+END$$
+
+DELIMITER ;

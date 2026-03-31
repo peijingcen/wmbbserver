@@ -1,0 +1,257 @@
+< ? php
+/*
+
+//  红包API接口
+//  TIME : 2019/9/2 23:20
+//  $openid  $name  $body  $fee $mch_billno 
+$key
+
+*/
+
+//引入红包方法类    
+header('Content-Type:application/json; charset=utf-8');
+
+require_once 'wxhb.php';
+
+
+$urlto = new sjhb();
+//   
+
+$mch_billno = $_POST['mch_billno'];
+if ($mch_billno != "") {
+
+
+	$chaxun = $urlto - > bonus_status($mch_billno);
+
+	exit;
+}
+$key = $_POST['key']; //接收约定密匙
+$openid =
+	$_POST['openid'];
+$total = $_POST['total'];
+//接收OPENID值
+
+//如果你要加参数,就在这里加   
+$wordkey = md5("wumaomima"); //加密后比对。
+
+
+//$key = $wordkey;
+if ($key == $wordkey) {
+	$min = 1;
+	$max = 30;
+
+	$num = 500;
+	//$total = 2000;
+	$user = $urlto - > rand_section($min, $max, $num, $total);
+
+	$are = array_rand($user, 1);
+	$money = $total;
+	// echo $money;
+
+
+
+
+	//红包基础构造
+
+	$arr['openid'] = $openid;
+	//$arr['openid']= 'otCoBtwy5B5RPcxXe39lUIEAx3_g';
+	$arr['hbname'] = "WMBB";
+	$arr['body'] = "Test ";
+	$arr['fee'] = $money;
+	//echo $arr['fee'];
+
+	//发送红包部分
+
+	$comm = new
+	Common_util_pub();
+	$re = $comm - > sendhongbaoto($arr);
+	//var_dump($re);
+	if ($re['result_code'] == "FAIL") {
+
+		$jsonf = json_encode(['status' => 201, 'message' => urlencode($re['err_code_des']), 'money' => $money,
+			'openid' => $re['re_openid'], 'mch_id' => $re['mch_id']
+		]);
+
+		$jsonf = urldecode($jsonf);
+		echo $jsonf;
+	}
+	if ($re['return_code'] == "SUCCESS" &&
+		$re['result_code'] == "SUCCESS") {
+
+		$jsonf = json_encode(['status' => 200, 'message' => urlencode('发送成功'), 'money' => $money, 'openid' => $re[
+			're_openid'], 'mch_billno' => $re['mch_billno']]);
+		$jsonf = urldecode($jsonf);
+		echo
+		$jsonf;
+		exit;
+	} else {
+
+		$jsonf = json_encode(['status' => 201, 'message' => urlencode($re['err_code_des']), 'money' => $money,
+			'openid' => $re['re_openid'], 'mch_id' => $re['mch_id']
+		]);
+		$jsonf = urldecode($jsonf);
+		echo $jsonf;
+
+		exit;
+	}
+
+
+
+
+
+
+} else {
+	$body = "非法时间是：".date("Y-m-d H:i", time()).
+	"IP地址: ".$_SERVER["
+	REMOTE_ADDR "]."
+	传入openid值: ".$openid."\
+	n ";   
+
+
+	echo "非法操作";
+
+
+	$myfile = fopen("log.txt", "a+") or die("Unable to open file!");
+	fwrite($myfile,
+		$body);
+	fclose($myfile);
+}
+
+/** 获取区间内随机红包（符合正态分布）
+     * @param 
+$min 红包最小值
+     * @param $max 红包最大值
+     * @param $num 红包个数
+     * @param $total 
+红包金额
+     * @return array
+     */
+class sjhb {
+	public
+	function rand_section($min,
+		$max, $num, $total) {
+		// echo $total;
+		$data = array();
+		if ($min * $num >
+			$total) {
+
+			return array();
+
+		}
+		/* if($max*$num 
+< $total){
+           echo "22";  
+          return array();
+         
+        }*/
+		while ($num >= 1) {
+			$num--;
+			$kmix = max($min, $total - $num * $max);
+
+			$kmax = min($max, $total - $num * $min);
+			$kAvg = $total / ($num + 1);
+
+			//获取最大值和最小值的距离之间的最小值
+			$kDis = min($kAvg - $kmix, $kmax -
+				$kAvg);
+			//获取0到1之间的随机数与距离最小值相乘得出浮动区间，这使得浮动区间不会超
+			出范围
+			$r = ((float)(rand(1, 10000) / 10000) - 0.5) * $kDis * 2;
+			$k =
+				sprintf("%.2f", $kAvg + $r);
+			$total -= $k;
+			$data[] = $k;
+		}
+
+		return $data;
+	}
+	//构造查询
+	public
+	function bonus_status($mch_billno) {
+
+
+		if ($key != $wordkey) {
+			$jsonf = json_encode(['status' => 201, 'message' => urlencode('非法操作')]);
+			$jsonf = urldecode($jsonf);
+			echo $jsonf;
+
+			$body = "非
+			法时间是： ".date( "
+			Y - m - d H: i ",time())."
+			IP地址: ".$_SERVER["
+			REMOTE_ADDR "]."
+			传入openid值: ".
+			$openid.
+			"\n";
+
+
+
+
+			$myfile = fopen("log.txt", "a+") or die("Unable to open 
+				file!");
+				fwrite($myfile, $body); fclose($myfile); exit;
+			}
+
+			$obj['mch_billno'] = $mch_billno;
+			$obj['mch_id'] = '1499720482';
+			$obj
+				['appid'] = "wx073bc48322db1362";
+			$obj['bill_type'] = "MCHT";
+			$url =
+				"https://api.mch.weixin.qq.com/mmpaymkttransfers/gethbinfo";
+			$comm = new
+			Common_util_pub();
+			$res = $comm - > click($url, $obj);
+			// 
+			libxml_disable_entity_loader(true);
+			//$postObj = simplexml_load_string($res, 
+			'SimpleXMLElement', LIBXML_NOCDATA);
+		//$val = json_decode(json_encode
+		($postObj), true);
+	$val = $comm - > xmlToArray($res);
+	//echo $val;
+	if ($val['status'] == "SENT") {
+		$status = "已发放待领取";
+
+	}
+	elseif($val['status'] == "FAILED") {
+		$status = "发放失败";
+	}
+	elseif($val['status'] ==
+		"RECEIVED") {
+		$status = "已领取";
+	}
+	elseif($val['status'] == "REFUND") {
+
+		$status = "已退款";
+	}
+	// var_dump($val);
+	//var_dump($val
+	['rcv_time']);
+if ($val['return_code'] == "SUCCESS" && $val['result_code'] ==
+	"SUCCESS") {
+	//$jsonf = json_encode(['status'=>200,'message'=>urlencode('查询成
+	功 '),'
+	stus '=>urlencode($status),'
+	total_amount '=>$val['
+	total_amount ']/100,'
+	send_time '=>$val ['send_time'], 'openid' => $val['openid'], 'rcv_time' => $val['rcv_time']]);
+
+$jsonf = json_encode($val, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+$jsonf = urldecode($jsonf);
+echo $jsonf;
+}
+else {
+
+
+	$jsonf = json_encode(['status' => 201, 'message' => urlencode('失败'), 'msg' => urlencode($val['err_code_des'])]);
+	$jsonf = urldecode($jsonf);
+
+	echo $jsonf;
+
+}
+}
+
+} ?
+>

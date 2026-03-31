@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>生成PDF文件</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- 引入中文字体支持的js文件，这里使用jsPDF的中文字体扩展 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf-autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/additional/font.js"></script>
+  <script>
+    function generatePDF() {
+      const doc = new jsPDF('p', 'pt', 'a4');
+      // 添加中文字体，这里以思源黑体为例
+      doc.addFileToVFS('simhei.ttf', 'data:application/octet-stream;base64,AAEAAAAKAIAAAwAgT1MvMjAyMC8wNS8xNCAxNDo0NjoyNyAgQUFJQU8A...'); // 实际使用时需替换为完整的思源黑体base64编码
+      doc.addFont('simhei.ttf', 'SimHei', 'normal');
+      doc.setFont('SimHei', 'normal');
+      doc.text('这是一段中文内容', 50, 50);
+
+      doc.save('example.pdf');
+    }
+  </script>
+</head>
+
+<body>
+  <button onclick="generatePDF()">生成并下载PDF</button>
+</body>
+
+</html>

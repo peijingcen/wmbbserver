@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <style>
+  .container {
+      width: 200px;
+      height: 100px;
+      position: relative;
+      overflow: hidden;
+    }
+
+  .left-part {
+      width: 50%;
+      height: 100%;
+      background-color: blue;
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+
+  .right-part {
+      width: 50%;
+      height: 100%;
+      background-color: red;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+
+  .triangle {
+      width: 0;
+      height: 0;
+      border-top: 50px solid transparent;
+      border-bottom: 50px solid transparent;
+      border-left: 50px solid blue;
+      position: absolute;
+      left: -50px;
+      top: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="left-part"></div>
+    <div class="right-part"></div>
+    <div class="triangle"></div>
+  </div>
+</body>
+
+</html>

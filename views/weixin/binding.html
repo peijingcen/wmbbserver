@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>菜鸟教程(runoob.com)</title>
+</head>
+<head>
+<script>
+function setCookie(cname,cvalue){
+	document.cookie = cname+"="+cvalue;
+}
+function getCookie(cname){
+	var name = cname + "=";
+	var ca = document.cookie.split(';');
+	for(var i=0; i<ca.length; i++) {
+		var c = ca[i].trim();
+		if (c.indexOf(name)==0) return c.substring(name.length,c.length);
+	}
+	return "";
+}
+function checkCookie(){
+	var userdemo = document.getElementById("demo").innerHTML;
+	var user=getCookie("username");
+	if (user==userdemo){
+		alert("Welcome again " + user);
+	}
+	else {		
+  		if (userdemo!="" && userdemo!=null){
+    		setCookie("username",userdemo);
+    	}
+	}
+}
+
+function setCookie1(){
+    var cvalue = document.getElementById("demo").innerHTML;
+    console.log(cvalue);
+    setCookie("username",cvalue);
+}
+function getCookie1(){
+	var user=getCookie("username");
+	if (user!=""){
+		alert("Welcome again " + user);
+	}
+}
+
+function run(){
+	var userdemo = document.getElementById("WMBBopenid").innerHTML;
+	var user=getCookie("username");
+	console.log("userdemo="+userdemo+"user="+user);
+	if (user!=userdemo){
+		setCookie("username",userdemo);
+		document.getElementById("sp").click();  
+	}
+}
+</script>
+</head>
+	
+<body onload="run()">
+	<p id="WMBBopenid" style="display: none;">{{openid}}</p>
+	<a id="sp" style="display: none;" href="https://open.weixin.qq.com/connect/oauth2/authorize?appid=wx073bc48322db1362&redirect_uri=http://www.wumaobang.com/weixin/R.html&response_type=code&scope=snsapi_userinfo&state=Fh24fS2a3#wechat_redirect">点击这里体验</a>
+	<button onclick="setCookie1()">set</button>
+	<button onclick="getCookie1()">get</button>
+</body>
+	
+</html>
